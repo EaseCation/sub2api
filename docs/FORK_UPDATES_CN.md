@@ -8,6 +8,16 @@
 
 ## 当前开发分支同步记录
 
+2026-12-15 同步官方 main `b0d971761`（官方 v0.2.29），本分支使用独立版本 **1.9.0**。合并提交可通过 `git log --merges --grep='Merge official main through b0d971761'` 查询。
+
+本次包含 GPT-6.3 Astra、Gemini Responses 兼容、复合分组跨平台账号池、Ollama Cloud 调度与计费、服务档位计费配置、风控账号排除、配额重置和请求转发修复，并升级 Go 至 1.27.5。保留支付宝证书认证、本分支更新与官方版本展示、分组 Session Skill、OpenAI 优先保障、仓库费用统计和 Claude 窗口预启动。GitHub Actions 仍仅手动发布 Linux amd64/arm64 程序包及 Docker Hub 镜像。
+
+OpenAI 优先保障适配新账号池：模式启用且容量不足时，普通用户的候选池排除 OpenAI，其他平台继续可用；优先用户和默认关闭状态不受限制。MCP 授权页的测试使用动画 stub，避免固定延时在高负载下导致测试偶发失败。
+
+新增官方迁移 `243_ollama_cloud_channel_monitor_provider.sql`，保留本分支既有迁移。升级沿用现有 Compose、数据卷及 `.env`，将镜像设置为 `junxuanb/sub2api:1.9.0` 后，仅拉取并重建 `sub2api` 服务。发布不会自动更新服务器容器。
+
+发布前验证：Go 1.27.5 后端全量 unit 及优先保障账号池回归、Wire 生成；pnpm 9 全量 Vitest（402 文件 / 3380 测试）、ESLint、类型检查与生产构建；部署脚本检查及发布工具 12 项测试。生产依赖审计报告 16 项告警（2 high / 12 moderate / 2 low），其中 SheetJS 两项高危在当前 npm 渠道无修复版本，未将依赖审计列为通过。
+
 2026-11-21 同步官方最新 main `328db26f450edbdf9f8d4344a3ea903ac6396842`（官方版本 0.2.24），包含此前未合入的 v0.2.21–v0.2.24 更新。同时整合 origin/main 的仓库统计及 Codex 桌面会话识别修复。本分支合并提交为 `278e77592`，本次使用独立版本 1.7.0 发布。
 
 更新包含 OpenAI Ultrafast 分组与定价、缓存写入 TTL 统计、模型目录和平台兼容更新，以及流式失败切换、图片处理、请求字段歧义校验和内存分配优化。保留支付宝证书认证、本分支更新与官方版本展示、分组 Session Skill、OpenAI 优先保障模式、仓库费用统计和 Claude 窗口预启动；GitHub Actions 仍仅手动发布 Linux amd64/arm64。鉴权缓存版本升级到 29，合并双方新增字段。

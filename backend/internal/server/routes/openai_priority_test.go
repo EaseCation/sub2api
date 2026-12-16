@@ -68,3 +68,41 @@ func TestOpenAIPriorityAdmission(t *testing.T) {
 		})
 	}
 }
+
+func TestOpenAIPriorityCompositePoolAdmission(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	for _, tc := range []struct {
+		name             string
+		candidates       []string
+		priority, active bool
+		err              error
+		want             int
+		allowed          []string
+	}{
+		{name: "mixed pool preserves other platforms", candidates: []string{service.PlatformOpenAI, service.PlatformGrok}, active: true, want: 204, allowed: []string{service.PlatformGrok}},
+		{name: "OpenAI-only pool denied", candidates: []string{service.PlatformOpenAI}, active: true, want: 503},
+		{name: "priority keeps OpenAI", candidates: []string{service.PlatformOpenAI}, priority: true, active: true, want: 204, allowed: []string{service.PlatformOpenAI}},
+		{name: "inactive keeps OpenAI", candidates: []string{service.PlatformOpenAI}, want: 204, allowed: []string{service.PlatformOpenAI}},
+		{name: "lookup failure preserves other platforms", candidates: []string{service.PlatformOpenAI, service.PlatformGrok}, err: errors.New("offline"), want: 204, allowed: []string{service.PlatformGrok}},
+		{name: "other platforms skip status lookup", candidates: []string{service.PlatformGrok}, active: true, want: 204, allowed: []string{service.PlatformGrok}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			stub := &priorityStatusStub{active: tc.active, err: tc.err}
+			router := gin.New()
+			router.Use(func(c *gin.Context) {
+				c.Set(string(middleware.ContextKeyAPIKey), &service.APIKey{User: &service.User{OpenAIPriority: tc.priority}, Group: &service.Group{Platform: service.PlatformComposite}})
+				c.Request = c.Request.WithContext(service.WithCompositeCandidatePlatforms(c.Request.Context(), tc.candidates))
+			}, openAIPriorityMiddleware(stub))
+			router.POST("/v1/responses", func(c *gin.Context) {
+				require.ElementsMatch(t, tc.allowed, service.CompositeCandidatePlatformsFromContext(c.Request.Context()))
+				c.Status(http.StatusNoContent)
+			})
+			w := httptest.NewRecorder()
+			router.ServeHTTP(w, httptest.NewRequest("POST", "/v1/responses", nil))
+			require.Equal(t, tc.want, w.Code)
+			if tc.priority || tc.name == "other platforms skip status lookup" {
+				require.Zero(t, stub.calls)
+			}
+		})
+	}
+}
